@@ -13,10 +13,32 @@
     main { width: min(92vw, 74dvh); display: flex; flex-direction: column; align-items: center; }
     canvas { display: block; width: 100%; height: auto; aspect-ratio: 512 / 620; background: #000; touch-action: manipulation; outline: none; image-rendering: auto; }
     #hint { height: 24px; padding-top: 5px; font: 11px/1.2 system-ui, sans-serif; color: #555; letter-spacing: .04em; text-align: center; user-select: none; }
+    #intro {
+      position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 25px; padding: 28px;
+      background: #000; text-align: center;
+      opacity: 1; transition: opacity .8s ease;
+    }
+    #intro.hidden { opacity: 0; pointer-events: none; }
+    #intro p {
+      margin: 0; color: #f3dce6; font: 500 clamp(25px, 7vw, 36px)/1.35 system-ui, sans-serif;
+      letter-spacing: .015em; text-wrap: balance;
+    }
+    #openFlower {
+      border: 1px solid rgba(238, 170, 202, .55); border-radius: 999px;
+      padding: 13px 28px; background: rgba(230, 110, 170, .12);
+      color: #f5dce8; font: 500 15px system-ui, sans-serif; letter-spacing: .04em;
+      cursor: pointer; -webkit-tap-highlight-color: transparent;
+    }
+    #openFlower:active { transform: scale(.97); }
     @media (max-aspect-ratio: 9/16) { main { width: 100vw; } }
   </style>
 </head>
 <body>
+  <div id="intro">
+    <p>Сонь, ну я старался</p>
+    <button id="openFlower" type="button">Открыть</button>
+  </div>
   <main>
     <canvas id="flower" width="1024" height="1240" aria-label="Интерактивный цветок из символов"></canvas>
     <div id="hint">цветок раскрывается</div>
