@@ -21,6 +21,8 @@
   const ctx = canvas.getContext('2d', { alpha: false });
   ctx.imageSmoothingEnabled = false;
   const status = document.getElementById('hint');
+  const intro = document.getElementById('intro');
+  const openFlowerButton = document.getElementById('openFlower');
   const tg = window.Telegram?.WebApp;
   if (tg) {
     try { tg.ready(); tg.expand(); } catch (_) { /* normal browser preview */ }
@@ -271,7 +273,15 @@
     event.preventDefault();
     if (state !== 'loading') toggle();
   }, { passive: false });
+  openFlowerButton?.addEventListener('click', () => {
+    if (state !== 'intro') return;
+    intro?.classList.add('hidden');
+    startBloom();
+    requestAnimationFrame(frame);
+  });
+
   window.addEventListener('keydown', (event) => {
+    if (state === 'loading' || state === 'intro' || state === 'error') return;
     if (event.code === 'Space') { event.preventDefault(); toggle(); }
     if (event.key.toLowerCase() === 'r') startBloom();
   });
@@ -291,10 +301,10 @@
     }).then(image => {
       glyphs = glyphMap.glyphs;
       atlas = image;
-      state = 'blooming';
-      stateStart = performance.now();
-      setHint('цветок раскрывается');
-      requestAnimationFrame(frame);
+      state = 'intro';
+      setHint('нажми «Открыть»');
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
     }).catch(error => {
       state = 'error';
       setHint(error.message);
