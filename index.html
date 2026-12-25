@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>с+м — ASCII Rose</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 100%; min-height: 100%; background: #000; color: #777; }
+    body { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; }
+    main { width: min(92vw, 74dvh); display: flex; flex-direction: column; align-items: center; }
+    canvas { display: block; width: 100%; height: auto; aspect-ratio: 512 / 620; background: #000; touch-action: manipulation; outline: none; image-rendering: auto; }
+    #hint { height: 24px; padding-top: 5px; font: 11px/1.2 system-ui, sans-serif; color: #555; letter-spacing: .04em; text-align: center; user-select: none; }
+    @media (max-aspect-ratio: 9/16) { main { width: 100vw; } }
+  </style>
+</head>
+<body>
+  <main>
+    <canvas id="flower" width="1024" height="1240" aria-label="Интерактивный цветок из символов"></canvas>
+    <div id="hint">цветок раскрывается</div>
+  </main>
+  <script src="./flower_glyph_map.js"></script>
+  <script src="./flower_app.js"></script>
+</body>
+</html>
