@@ -1,0 +1,3 @@
+HOMML FLOWER — V7
+
+Based on V6. Increased glyph size inside the existing 14x22 atlas cells to restore the more readable V4-like proportions, with a subtle extra bold stroke. All 2163 flower coordinates and the V6 heart transition remain unchanged. No pollen overlay.
