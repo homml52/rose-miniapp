@@ -14,12 +14,18 @@
   const TILE_H = CELL_H * RS;
   const BANK_Y = 936;
   const ROSE_BANK = [0, 14, 28];
-  const BLOOM_TIME = 4.65;
+  const SECTOR_RANK = [3, 1, 0, 2, 4];
+  const BLOOM_TIME = 5.05;
   const DISSOLVE_TIME = 8.2;
 
   const canvas = document.getElementById('flower');
   const ctx = canvas.getContext('2d', { alpha: false });
   ctx.imageSmoothingEnabled = false;
+  const glowCanvas = document.createElement('canvas');
+  glowCanvas.width = canvas.width;
+  glowCanvas.height = canvas.height;
+  const glowCtx = glowCanvas.getContext('2d');
+  glowCtx.imageSmoothingEnabled = false;
   const status = document.getElementById('hint');
   const intro = document.getElementById('intro');
   const openFlowerButton = document.getElementById('openFlower');
@@ -36,59 +42,103 @@
   let state = 'loading';
   let stateStart = performance.now();
   let globalTime = 0;
+  let flowerSpinTime = 0;
   let lastFrameTime = performance.now();
   let scatterTime = 0;
 
   const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
   const ease = (v) => { v = clamp(v); return v * v * (3 - 2 * v); };
 
-  function makePose(bloom, time) {
+  function makePose(bloom, time, spinning = false) {
     const b = ease(bloom);
-    const breathing = 1 + 0.015 * Math.sin(time * 1.15);
-    const rotation = 1.10 * Math.PI / 180 * Math.sin(time * 0.39);
-    const ca = Math.cos(rotation), sa = Math.sin(rotation);
+    const breathing = 1 + (spinning ? 0.018 : 0.004) * Math.sin(time * 1.05);
+    const yaw = spinning ? time * 0.46 : 0;
+    const cy = Math.cos(yaw), sy = Math.sin(yaw);
+    const roll = spinning ? 0.024 * Math.sin(time * 0.55) : 0;
+    const cr = Math.cos(roll), sr = Math.sin(roll);
     const out = [];
 
     for (const g of glyphs) {
-      const lag = (3 - g.layer) * 0.035;
-      const opened = ease((b - lag) / Math.max(0.001, 1 - lag));
-      const scale = 0.16 + 0.84 * opened;
+      // The inner layers begin first; five petal sectors follow one another.
+      const layerDelay = (3 - g.layer) * 0.07;
+      const sectorDelay = SECTOR_RANK[g.sector] * 0.055;
+      const delay = Math.min(0.52, layerDelay + sectorDelay);
+      const opened = ease((b - delay) / Math.max(0.001, 1 - delay));
+      const scale = 0.055 + 0.945 * opened;
+
       const dx = (g.x + CELL_W * 0.5 - CX) * scale * breathing;
       const dy = (g.y + CELL_H * 0.5 - CY) * scale * breathing;
-      let x = dx * ca - dy * sa;
-      let y = dx * sa + dy * ca;
 
-      const phase = time * 0.72 + g.sector * (2 * Math.PI / 5) + g.phase * 0.22;
+      // A small sector-specific fold makes the petals unfold rather than
+      // simply scaling the whole rose at once.
+      const foldDirection = (g.sector === 0 || g.sector === 2 || g.sector === 4) ? -1 : 1;
+      const fold = (1 - opened) * foldDirection * 0.13;
+      const cf = Math.cos(fold), sf = Math.sin(fold);
+      let x = dx * cf - dy * sf;
+      let y = dx * sf + dy * cf;
+
+      const phase = time * 0.82 + g.sector * (2 * Math.PI / 5) + g.phase * 0.22;
       const radialWave = Math.sin(phase + g.radius * 0.006);
       const tangentWave = Math.cos(phase * 0.83 + g.phase);
-      const amp = (1.05 + (3 - g.layer) * 0.14) * opened;
+      const amp = (1.25 + (3 - g.layer) * 0.18) * opened;
       const tx = -Math.sin(g.theta), ty = Math.cos(g.theta);
       const rx = Math.cos(g.theta), ry = Math.sin(g.theta);
       x += tx * radialWave * amp * 1.7 + rx * tangentWave * amp * 0.75;
       y += ty * radialWave * amp * 1.7 + ry * tangentWave * amp * 0.75;
 
+      // Approximate the rounded depth of a rose and rotate it around its
+      // vertical axis. This produces a slow 3D-like turn using the same glyphs.
+      const domeRadius = Math.sqrt((x / 248) ** 2 + (y / 235) ** 2);
+      const domeDepth = Math.sqrt(Math.max(0, 1 - domeRadius * domeRadius)) * 58;
+      const depth = domeDepth + (g.layer - 1.5) * 3 - 28;
+      const turnedX = x * cy + depth * sy;
+      const turnedZ = -x * sy + depth * cy;
+      const perspective = 760 / Math.max(580, 760 - turnedZ);
+      const projectedX = turnedX * perspective;
+      const projectedY = y * perspective;
+      const finalX = projectedX * cr - projectedY * sr;
+      const finalY = projectedX * sr + projectedY * cr;
+
       out.push({
         ...g,
-        x: CX + x - CELL_W * 0.5,
-        y: CY + y - CELL_H * 0.5,
-        alpha: ease((b - lag * 0.35) / 0.96)
+        x: CX + finalX - CELL_W * 0.5,
+        y: CY + finalY - CELL_H * 0.5,
+        alpha: ease((opened - 0.025) / 0.72),
+        depth: turnedZ
       });
     }
 
+    // Draw the far side first so the nearer glyphs sit naturally on top.
+    if (spinning) out.sort((a, b) => a.depth - b.depth);
     return out;
   }
 
   function drawTiles(items) {
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    glowCtx.clearRect(0, 0, glowCanvas.width, glowCanvas.height);
+    glowCtx.globalCompositeOperation = 'source-over';
+    glowCtx.filter = 'brightness(1.16) contrast(1.20)';
     for (const g of items) {
       if (g.alpha <= 0.012) continue;
       const x = Math.round(g.x * RS);
       const y = Math.round(g.y * RS);
-      ctx.globalAlpha = clamp(g.alpha);
-      ctx.drawImage(atlas, g.sx, g.sy, TILE_W, TILE_H, x, y, TILE_W, TILE_H);
+      glowCtx.globalAlpha = clamp(g.alpha);
+      glowCtx.drawImage(atlas, g.sx, g.sy, TILE_W, TILE_H, x, y, TILE_W, TILE_H);
     }
+    glowCtx.globalAlpha = 1;
+    glowCtx.filter = 'none';
+
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.globalAlpha = 0.48;
+    ctx.filter = 'blur(10px)';
+    ctx.drawImage(glowCanvas, 0, 0);
+    ctx.filter = 'none';
     ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(glowCanvas, 0, 0);
+    ctx.restore();
   }
 
   function heartOutlinePoints(count = 104) {
@@ -217,6 +267,7 @@
   function startBloom() {
     state = 'blooming';
     stateStart = performance.now();
+    flowerSpinTime = 0;
     scatterTime = 0;
     ordinaryParticles = [];
     heartParticles = [];
@@ -246,14 +297,16 @@
     if (state === 'blooming') {
       const age = (now - stateStart) / 1000;
       const bloom = ease((age - 0.18) / BLOOM_TIME);
-      lastPose = makePose(bloom, globalTime);
+      lastPose = makePose(bloom, age, false);
       drawTiles(lastPose);
-      if (age >= 4.85) {
+      if (age >= 5.25) {
         state = 'flower';
+        flowerSpinTime = 0;
         setHint('коснись цветка');
       }
     } else if (state === 'flower') {
-      lastPose = makePose(1, globalTime);
+      flowerSpinTime += dt;
+      lastPose = makePose(1, flowerSpinTime, true);
       drawTiles(lastPose);
     } else if (state === 'scattering') {
       scatterTime += dt;
